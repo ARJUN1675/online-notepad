@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Online Notepad</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=IBM+Plex+Mono:wght@400;500&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f5efe6;
+  --card: #fdfaf6;
+  --border: #e2d9cc;
+  --text: #2a2118;
+  --muted: #9c8e7e;
+  --accent: #c0522a;
+  --accent-hover: #a34522;
+  --toolbar-bg: #f0e9df;
+  --shadow: 0 2px 24px rgba(80, 50, 20, 0.08);
+}
+
+[data-theme="light"] {
+  --bg: #1a1612;
+  --card: #221e19;
+  --border: #3a332a;
+  --text: #e8ddd0;
+  --muted: #7a6e62;
+  --accent: #d4693e;
+  --accent-hover: #bf5a32;
+  --toolbar-bg: #1e1a15;
+  --shadow: 0 2px 24px rgba(0,0,0,0.35);
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.25s;
+  animation-timing-function: cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Lora', serif;
+  transition: background .25s, color .25s;
+}
+
+body {
+  padding: 30px;
+}
+
+.page {
+  max-width: 1100px;
+  margin: auto;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.eyebrow {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(28px, 4vw, 42px);
+}
+
+.header-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.icon-btn,
+.footer-btn {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+}
+
+.icon-btn:hover,
+.footer-btn:hover {
+  background: var(--toolbar-bg);
+}
+
+#save-btn {
+  background: var(--accent);
+  color: white;
+  border: none;
+}
+
+#save-btn:hover {
+  background: var(--accent-hover);
+}
+
+.note-title-wrap {
+  margin-bottom: 12px;
+}
+
+#note-title {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 700;
+  color: var(--text);
+  padding: 4px 2px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.secondary-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.secondary-toolbar .active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+.editor-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  min-height: 500px;
+  display: flex;
+  flex-direction: column;
+}
+
+#editor,
+#preview {
+  width: 100%;
+  min-height: 500px;
+  padding: 32px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+#editor {
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+#preview {
+  display: none;
+  overflow-y: auto;
+}
+
+#preview.show {
+  display: block;
+}
+
+#preview h1, #preview h2, #preview h3 {
+  margin: 1em 0 0.5em;
+}
+
+#preview pre {
+  background: var(--toolbar-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  overflow-x: auto;
+}
+
+#preview blockquote {
+  border-left: 4px solid var(--accent);
+  padding-left: 12px;
+  margin: 1em 0;
+  color: var(--muted);
+}
+
+#preview table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+}
+
+#preview th,
+#preview td {
+  border: 1px solid var(--border);
+  padding: 8px;
+}
+
+.find-replace {
+  display: none;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px;
+  background: var(--toolbar-bg);
+  border-top: 1px solid var(--border);
+}
+
+.find-replace.show {
+  display: flex;
+}
+
+.find-replace input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.match-count {
+  display: flex;
+  align-items: center;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+footer {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.export-wrap {
+  position: relative;
+}
+
+.export-menu {
+  position: absolute;
+  bottom: 110%;
+  right: 0;
+  display: none;
+  flex-direction: column;
+  min-width: 220px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  z-index: 10;
+}
+
+.export-menu.show {
+  display: flex;
+}
+
+.export-menu button {
+  border: none;
+  background: transparent;
+  padding: 10px 14px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+}
+
+.export-menu button:hover {
+  background: var(--toolbar-bg);
+}
+
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+
+#toast.show {
+  opacity: 1;
+}
+
+@media (max-width: 700px) {
+  body { padding: 16px; }
+  #editor, #preview { padding: 20px; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+<header>
+  <div>
+    <h1>Online Notepad</h1>
+  </div>
+
+  <div class="header-controls">
+    <button class="icon-btn" id="theme-btn">🌙 Dark Mode</button>
+    <button class="icon-btn" id="save-btn">💾 Save</button>
+  </div>
+</header>
+
+<div class="note-title-wrap">
+  <input
+    type="text"
+    id="note-title"
+    placeholder="Untitled Note"
+    maxlength="120"
+  >
+</div>
+
+<div class="secondary-toolbar">
+  <button class="footer-btn" id="preview-btn">Preview</button>
+  <button class="footer-btn" id="find-btn">Find & Replace</button>
+  <button class="footer-btn" id="case-btn">Aa→AA</button>
+  <button class="footer-btn" id="sort-btn">Sort A→Z</button>
+</div>
+
+<div class="editor-card">
+  <textarea
+    id="editor"
+    placeholder="Start writing..."
+    spellcheck="true"
+  ></textarea>
+
+  <div id="preview"></div>
+
+  <div class="find-replace" id="find-panel">
+    <input type="text" id="find-input" placeholder="Find">
+    <input type="text" id="replace-input" placeholder="Replace with">
+    <span class="match-count" id="match-count">0 matches</span>
+    <button class="footer-btn" id="prev-btn">Prev</button>
+    <button class="footer-btn" id="next-btn">Next</button>
+    <button class="footer-btn" id="replace-btn">Replace</button>
+    <button class="footer-btn" id="replace-all-btn">Replace All</button>
+  </div>
+</div>
+
+<footer>
+
+<div
+  id="note-url"
+  style="
+    background: var(--toolbar-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 360px;
+    user-select: all;
+  "
+>
+  URL:
+</div>
+
+  <!-- Right Side Footer Controls -->
+  <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+
+    <!-- Copy Link Button -->
+    <button class="footer-btn" id="copy-link-btn">Copy Link</button>
+
+    <!-- Share Button -->
+    <button class="footer-btn" id="share-btn">Share</button>
+
+    <!-- Stats -->
+    <div class="stats">
+      <span id="word-count">0 words</span>
+      <span id="char-count">0 chars</span>
+      <span id="sentence-count">0 sentences</span>
+      <span id="reading-time">0 min read</span>
+    </div>
+
+    <!-- Export Menu -->
+    <div class="export-wrap">
+      <button class="footer-btn" id="export-btn">Export ▾</button>
+      <div class="export-menu" id="export-menu">
+        <button id="download-txt">Download as .txt</button>
+        <button id="download-md">Download as .md</button>
+        <button id="copy-md">Copy as Markdown</button>
+      </div>
+    </div>
+
+  </div>
+</footer>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+const editor = document.getElementById('editor');
+const preview = document.getElementById('preview');
+const noteTitle = document.getElementById('note-title');
+const previewBtn = document.getElementById('preview-btn');
+const findBtn = document.getElementById('find-btn');
+const caseBtn = document.getElementById('case-btn');
+const sortBtn = document.getElementById('sort-btn');
+const saveBtn = document.getElementById('save-btn');
+const themeBtn = document.getElementById('theme-btn');
+const exportBtn = document.getElementById('export-btn');
+const exportMenu = document.getElementById('export-menu');
+const toast = document.getElementById('toast');
+
+const wordCountEl = document.getElementById('word-count');
+const charCountEl = document.getElementById('char-count');
+const sentenceCountEl = document.getElementById('sentence-count');
+const readingTimeEl = document.getElementById('reading-time');
+
+const findPanel = document.getElementById('find-panel');
+const findInput = document.getElementById('find-input');
+const replaceInput = document.getElementById('replace-input');
+const matchCount = document.getElementById('match-count');
+
+const prevBtn = document.getElementById('prev-btn');
+const nextBtn = document.getElementById('next-btn');
+const replaceBtn = document.getElementById('replace-btn');
+const replaceAllBtn = document.getElementById('replace-all-btn');
+
+let previewMode = false;
+let sortAscending = true;
+let caseMode = 0;
+let matches = [];
+let currentMatch = -1;
+
+/* ---------------------- Local Storage ---------------------- */
+editor.value = localStorage.getItem('note_content') || '';
+noteTitle.value = localStorage.getItem('note_title') || '';
+if (localStorage.getItem('theme') === 'dark') {
+  document.documentElement.setAttribute('data-theme', 'dark');
+  themeBtn.textContent = '☀️ Light Mode';
+}
+
+updateTitle();
+updateStats();
+
+/* ---------------------- Save ---------------------- */
+function save() {
+  localStorage.setItem('note_content', editor.value);
+  localStorage.setItem('note_title', noteTitle.value);
+  showToast('Saved');
+}
+
+saveBtn.addEventListener('click', save);
+
+/* ---------------------- Theme ---------------------- */
+themeBtn.addEventListener('click', () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  if (dark) {
+    document.documentElement.removeAttribute('data-theme');
+    localStorage.setItem('theme', 'light');
+    themeBtn.textContent = '🌙 Dark Mode';
+  } else {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    localStorage.setItem('theme', 'dark');
+    themeBtn.textContent = '☀️ Light Mode';
+  }
+});
+
+/* ---------------------- Title ---------------------- */
+function updateTitle() {
+  const title = noteTitle.value.trim() || 'Untitled Note';
+  document.title = title + ' — Online Notepad';
+}
+
+noteTitle.addEventListener('input', () => {
+  updateTitle();
+  save();
+});
+
+/* ---------------------- Stats ---------------------- */
+function updateStats() {
+  const raw = editor.value;
+  const trimmed = raw.trim();
+
+  const words = trimmed ? trimmed.split(/\s+/).length : 0;
+  const chars = raw.length;
+  const sentences = trimmed
+    ? (trimmed.match(/[.!?]+(?=\s|$)/g) || []).length || 1
+    : 0;
+  const reading = words ? Math.max(1, Math.ceil(words / 200)) : 0;
+
+  wordCountEl.textContent = `${words} words`;
+  charCountEl.textContent = `${chars} chars`;
+  sentenceCountEl.textContent = `${sentences} sentences`;
+  readingTimeEl.textContent = `${reading} min read`;
+}
+
+editor.addEventListener('input', () => {
+  updateStats();
+  save();
+  if (previewMode) updatePreview();
+});
+
+/* ---------------------- Markdown Preview ---------------------- */
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function renderMarkdown(text) {
+  let html = escapeHtml(text);
+
+  html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+  html = html.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+  html = html.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+  html = html.replace(/^# (.*)$/gm, '<h1>$1</h1>');
+  html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  html = html.replace(/^> (.*)$/gm, '<blockquote>$1</blockquote>');
+  html = html.replace(/\[(.*?)\]\((.*?)\)/g,
+    '<a href="$2" target="_blank">$1</a>');
+
+  html = html.replace(/\n{2,}/g, '</p><p>');
+  html = '<p>' + html + '</p>';
+
+  return html;
+}
+
+function updatePreview() {
+  preview.innerHTML = renderMarkdown(editor.value);
+}
+
+function togglePreview() {
+  previewMode = !previewMode;
+
+  if (previewMode) {
+    updatePreview();
+    preview.classList.add('show');
+    editor.style.display = 'none';
+    previewBtn.classList.add('active');
+  } else {
+    preview.classList.remove('show');
+    editor.style.display = '';
+    previewBtn.classList.remove('active');
+  }
+}
+
+previewBtn.addEventListener('click', () => {
+  if (document.startViewTransition) {
+    document.startViewTransition(togglePreview);
+  } else {
+    togglePreview();
+  }
+});
+
+/* ---------------------- Find & Replace ---------------------- */
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function refreshMatches() {
+  const query = findInput.value;
+  matches = [];
+
+  if (!query) {
+    matchCount.textContent = '0 matches';
+    return;
+  }
+
+  const regex = new RegExp(escapeRegExp(query), 'gi');
+  let m;
+
+  while ((m = regex.exec(editor.value))) {
+    matches.push({
+      start: m.index,
+      end: m.index + m[0].length
+    });
+  }
+
+  matchCount.textContent =
+    `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`;
+
+  if (matches.length) currentMatch = 0;
+}
+
+function selectMatch(index) {
+  if (!matches.length) return;
+
+  currentMatch = (index + matches.length) % matches.length;
+  const m = matches[currentMatch];
+
+  editor.focus();
+  editor.setSelectionRange(m.start, m.end);
+}
+
+findBtn.addEventListener('click', () => {
+  findPanel.classList.toggle('show');
+  findInput.focus();
+});
+
+findInput.addEventListener('input', refreshMatches);
+nextBtn.addEventListener('click', () => selectMatch(currentMatch + 1));
+prevBtn.addEventListener('click', () => selectMatch(currentMatch - 1));
+
+replaceBtn.addEventListener('click', () => {
+  editor.setRangeText(
+    replaceInput.value,
+    editor.selectionStart,
+    editor.selectionEnd,
+    'select'
+  );
+  editor.dispatchEvent(new Event('input'));
+  refreshMatches();
+});
+
+replaceAllBtn.addEventListener('click', () => {
+  const query = findInput.value;
+  if (!query) return;
+
+  const regex = new RegExp(escapeRegExp(query), 'gi');
+  editor.value = editor.value.replace(regex, replaceInput.value);
+  editor.dispatchEvent(new Event('input'));
+  refreshMatches();
+});
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
+    e.preventDefault();
+    findPanel.classList.add('show');
+    findInput.focus();
+  }
+});
+
+/* ---------------------- Text Case Transform ---------------------- */
+function toTitleCase(str) {
+  return str.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function toSentenceCase(str) {
+  str = str.toLowerCase();
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+caseBtn.addEventListener('click', () => {
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+
+  if (start === end) {
+    showToast('Select text first');
+    return;
+  }
+
+  const selected = editor.value.slice(start, end);
+  let transformed;
+
+  switch (caseMode % 4) {
+    case 0: transformed = selected.toUpperCase(); break;
+    case 1: transformed = selected.toLowerCase(); break;
+    case 2: transformed = toTitleCase(selected); break;
+    default: transformed = toSentenceCase(selected);
+  }
+
+  editor.setRangeText(transformed, start, end, 'select');
+  editor.dispatchEvent(new Event('input'));
+  caseMode++;
+});
+
+/* ---------------------- Sort Lines ---------------------- */
+sortBtn.addEventListener('click', () => {
+  const lines = editor.value.split('\n');
+
+  lines.sort((a, b) =>
+    sortAscending
+      ? a.localeCompare(b)
+      : b.localeCompare(a)
+  );
+
+  editor.value = lines.join('\n');
+  editor.dispatchEvent(new Event('input'));
+
+  sortAscending = !sortAscending;
+  sortBtn.textContent = sortAscending ? 'Sort A→Z' : 'Sort Z→A';
+});
+
+/* ---------------------- Export ---------------------- */
+function markdownContent() {
+  const title = noteTitle.value.trim();
+  return title
+    ? '# ' + title + '\n\n' + editor.value
+    : editor.value;
+}
+
+function downloadFile(filename, content) {
+  const blob = new Blob([content], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+
+  URL.revokeObjectURL(url);
+}
+
+exportBtn.addEventListener('click', () => {
+  exportMenu.classList.toggle('show');
+});
+
+document.addEventListener('click', (e) => {
+  if (!exportBtn.contains(e.target) &&
+      !exportMenu.contains(e.target)) {
+    exportMenu.classList.remove('show');
+  }
+});
+
+document.getElementById('download-txt').addEventListener('click', () => {
+  downloadFile(
+    (noteTitle.value.trim() || 'note') + '.txt',
+    editor.value
+  );
+});
+
+document.getElementById('download-md').addEventListener('click', () => {
+  downloadFile(
+    (noteTitle.value.trim() || 'note') + '.md',
+    markdownContent()
+  );
+});
+
+document.getElementById('copy-md').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(markdownContent());
+  showToast('Markdown copied');
+});
+
+/* ---------------------- Toast ---------------------- */
+let toastTimer;
+
+function showToast(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.classList.add('show');
+
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2000);
+}
+</script>
+
+</body>
+</html>

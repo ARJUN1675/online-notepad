@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Online Notepad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=IBM+Plex+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5efe6;
+      --card: #fdfaf6;
+      --border: #e2d9cc;
+      --text: #2a2118;
+      --muted: #9c8e7e;
+      --accent: #c0522a;
+      --accent-hover: #a34522;
+      --url-bg: #ede6da;
+      --shadow: 0 2px 24px rgba(80, 50, 20, 0.08);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      font-family: 'Lora', Georgia, serif;
+      color: var(--text);
+    }
+
+    /* Grid lines background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(180,160,130,0.12) 39px, rgba(180,160,130,0.12) 40px),
+        repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(180,160,130,0.08) 39px, rgba(180,160,130,0.08) 40px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 36px 32px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+
+    .header-left .eyebrow {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .header-left h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    /* Save button */
+    #save-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 28px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.18s, transform 0.12s, box-shadow 0.18s;
+      box-shadow: 0 2px 8px rgba(192, 82, 42, 0.25);
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+    #save-btn:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(192,82,42,0.3); }
+    #save-btn:active { transform: translateY(0); }
+    #save-btn.saving { opacity: 0.7; cursor: not-allowed; }
+    #save-btn.saved { background: #5a8a5a; }
+
+    /* Textarea card */
+    .editor-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 440px;
+    }
+
+    #editor {
+      flex: 1;
+      width: 100%;
+      min-height: 440px;
+      padding: 32px 36px;
+      border: none;
+      outline: none;
+      resize: none;
+      background: transparent;
+      font-family: 'IBM Plex Mono', 'Courier New', monospace;
+      font-size: 15px;
+      line-height: 1.85;
+      color: var(--text);
+      caret-color: var(--accent);
+    }
+
+    #editor::placeholder {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    /* Footer bar */
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .url-box {
+      background: var(--url-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 340px;
+      cursor: default;
+      user-select: all;
+    }
+
+    .footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .footer-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 18px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .footer-btn:hover { background: var(--bg); border-color: var(--muted); }
+    .footer-btn.copied { color: #5a8a5a; border-color: #5a8a5a; }
+
+    .word-count {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 64px;
+      text-align: right;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--text);
+      color: #fff;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      padding: 10px 22px;
+      border-radius: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s, transform 0.22s;
+      z-index: 100;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 600px) {
+      .page { padding: 20px 16px 16px; }
+      #editor { padding: 20px 20px; font-size: 14px; }
+      .url-box { max-width: 200px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="header-left">
+        <p class="eyebrow">Single-page notepad</p>
+        <h1>Online Notepad</h1>
+      </div>
+      <button id="save-btn">Save</button>
+    </header>
+
+    <div class="editor-card">
+      <textarea
+        id="editor"
+        placeholder="Start writing here — your note autosaves when you press Save…"
+        spellcheck="true"
+      >{{ content }}</textarea>
+    </div>
+
+    <footer>
+      <div class="url-box" id="note-url"></div>
+      <div class="footer-actions">
+        <button class="footer-btn" id="copy-btn">Copy Link</button>
+        <button class="footer-btn" id="share-btn">Share</button>
+        <span class="word-count" id="word-count">0 words</span>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const NOTE_ID = "{{ note_id }}";
+    const baseUrl = window.location.origin + "/n/" + NOTE_ID;
+    const editor = document.getElementById("editor");
+    const saveBtn = document.getElementById("save-btn");
+    const copyBtn = document.getElementById("copy-btn");
+    const shareBtn = document.getElementById("share-btn");
+    const wordCount = document.getElementById("word-count");
+    const noteUrl = document.getElementById("note-url");
+    const toast = document.getElementById("toast");
+
+    // Set URL in address bar and footer
+    if (window.location.pathname !== "/n/" + NOTE_ID) {
+      history.replaceState(null, "", "/n/" + NOTE_ID);
+    }
+    noteUrl.textContent = baseUrl;
+
+    // Word count
+    function updateWordCount() {
+      const text = editor.value.trim();
+      const count = text ? text.split(/\s+/).length : 0;
+      wordCount.textContent = count + (count === 1 ? " word" : " words");
+    }
+    editor.addEventListener("input", updateWordCount);
+    updateWordCount();
+
+    // Auto-focus editor
+    editor.focus();
+    editor.selectionStart = editor.selectionEnd = editor.value.length;
+
+    // Save
+    async function saveNote() {
+      saveBtn.textContent = "Saving…";
+      saveBtn.classList.add("saving");
+      try {
+        const res = await fetch("/api/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note_id: NOTE_ID, content: editor.value })
+        });
+        if (res.ok) {
+          saveBtn.textContent = "Saved ✓";
+          saveBtn.classList.remove("saving");
+          saveBtn.classList.add("saved");
+          showToast("Note saved!");
+          setTimeout(() => {
+            saveBtn.textContent = "Save";
+            saveBtn.classList.remove("saved");
+          }, 1800);
+        }
+      } catch (e) {
+        saveBtn.textContent = "Save";
+        saveBtn.classList.remove("saving");
+        showToast("Could not save. Try again.");
+      }
+    }
+
+    saveBtn.addEventListener("click", saveNote);
+
+    // Ctrl/Cmd+S shortcut
+    editor.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+        e.preventDefault();
+        saveNote();
+      }
+    });
+
+    // Copy link
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(baseUrl);
+        copyBtn.textContent = "Copied!";
+        copyBtn.classList.add("copied");
+        showToast("Link copied to clipboard");
+        setTimeout(() => {
+          copyBtn.textContent = "Copy Link";
+          copyBtn.classList.remove("copied");
+        }, 1800);
+      } catch {
+        showToast("Could not copy — select the URL manually");
+      }
+    });
+
+    // Share (Web Share API or fallback)
+    shareBtn.addEventListener("click", () => {
+      if (navigator.share) {
+        navigator.share({ title: "My Note", url: baseUrl });
+      } else {
+        copyBtn.click();
+      }
+    });
+
+    // Toast helper
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+  </script>
+</body>
+</html>
